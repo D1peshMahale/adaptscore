@@ -32,14 +32,21 @@ TOPIC_CONFIG = {
             "scene_class": "BodmasBasicsClip",
             "output_mp4": "bodmas_basics.mp4",
             "script": (
-                "Welcome to AdaptScore Banking Prelims. "
-                "Let's master BODMAS parallel chunking so you solve simplification in under twenty seconds. "
-                "Look at twenty four times five, plus eighty four divided by seven, minus eighteen. "
-                "Never add before multiplying or dividing. "
-                "Split the multiplication and division chunks at the same time. "
-                "Twenty four times five is one hundred twenty, and eighty four divided by seven is twelve. "
-                "Now combine fast: one hundred twenty plus twelve minus eighteen gives one hundred fourteen. "
-                "Remember the Prelims rule: chunk multiply and divide first, then add and subtract."
+                "Welcome to AdaptScore IBPS and SBI Prelims. "
+                "In every Banking Prelims exam, five to ten marks come directly from Simplification—speed and zero silly mistakes win here. "
+                "Always follow the BODMAS priority ladder: Brackets first, then Of and Orders like percentages and squares, "
+                "then Division and Multiplication from left to right, and Addition and Subtraction always last. "
+                "Watch this common negative-marking trap: eighteen plus twenty four divided by six times two. "
+                "Students who rush left-to-right add eighteen plus twenty four first and get fourteen—which is always Option A as a decoy. "
+                "Using BODMAS, divide twenty four by six to get four, multiply by two to get eight, and add eighteen to get twenty six. "
+                "Now use parallel chunking on twenty four times five plus eighty four divided by seven minus eighteen. "
+                "Split at the plus and minus signs. For times five, halve twenty four to twelve and add a zero to get one hundred twenty mentally. "
+                "At the same time, eighty four divided by seven is twelve. Combine them: one hundred twenty plus twelve minus eighteen equals one hundred fourteen. "
+                "Finally, try a real Prelims Level-2 problem: twenty percent of one fifty, plus forty eight divided by six times four, minus twelve. "
+                "Convert twenty percent to one fifth of one fifty, which is thirty. "
+                "Inside the bracket, forty eight divided by six is eight, times four is thirty two. "
+                "Thirty plus thirty two minus twelve gives fifty in under fifteen seconds. "
+                "Remember: clear brackets and of first, chunk multiply and divide in parallel, and now take your instant ten-question mock!"
             ),
         },
         {
