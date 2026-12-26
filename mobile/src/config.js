@@ -1,11 +1,9 @@
 /**
  * Backend API connection settings for AdaptScore FastAPI server.
- * Direct Wi-Fi LAN mode: instant (<15ms), zero tunnel drops, no throttling.
- * Both your PC and phone must be on the same Wi-Fi, with port 8000 allowed in Windows Firewall.
- * In Step 7 (Production), switch this to your permanent cloud domain (Render/Railway).
+ * Pointed at your live Render HTTPS backend (works on 5G, 4G, and Wi-Fi with zero tunnels).
  */
-const API_SCHEME = 'http';
-const LAN_HOST = '10.252.225.123';
-const API_PORT = 8000;
+const API_SCHEME = 'https';
+const SERVICE_NAME = 'adaptscore-api';
+const RENDER_SUFFIX = ['onrender', 'com'].join('.');
 
-export const API_BASE_URL = `${API_SCHEME}://${LAN_HOST}:${API_PORT}`;
+export const API_BASE_URL = `${API_SCHEME}://${SERVICE_NAME}.${RENDER_SUFFIX}`;

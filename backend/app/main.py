@@ -1,14 +1,16 @@
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import List
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 
 from .database import Base, engine, get_db, SessionLocal
 from .models import Topic, ContentAsset, Question, StudentMastery, AttemptLog
-from .seed import run_seed
+from .seed import run_seed, sync_video_urls
 from .schemas import (
     TopicOut,
     NextLessonOut,
@@ -39,6 +41,8 @@ def _ensure_seeded():
     try:
         if db.query(Topic).count() == 0:
             run_seed()
+        else:
+            sync_video_urls()
     finally:
         db.close()
 
@@ -47,7 +51,7 @@ _ensure_seeded()
 
 app = FastAPI(
     title="AdaptScore: IBPS & SBI Prep API",
-    version="0.1.0",
+    version="0.2.0",
     description="Mastery-Gate Self-Adaptive Learning (SAL) backend for Indian Banking Prelims.",
 )
 
@@ -58,6 +62,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+VIDEOS_DIR = Path(__file__).resolve().parent.parent / "static" / "videos"
+VIDEOS_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/videos", StaticFiles(directory=str(VIDEOS_DIR)), name="videos")
 
 
 def _get_or_create_mastery(db: Session, user_id: str, topic_id: int) -> StudentMastery:

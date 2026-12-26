@@ -1,6 +1,5 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import {
-  SafeAreaView,
   View,
   Text,
   FlatList,
@@ -16,12 +15,14 @@ import { StatusBar } from 'expo-status-bar';
 import { getTopics } from './src/api/client';
 import { API_BASE_URL } from './src/config';
 import { loadStudentProfile, saveStudentProfile } from './src/storage/userStore';
+import { getStrings } from './src/i18n/translations';
 import LessonScreen from './src/screens/LessonScreen';
 import MockTestScreen from './src/screens/MockTestScreen';
 import GateResultScreen from './src/screens/GateResultScreen';
 import RevisionScreen from './src/screens/RevisionScreen';
 
 const LANGUAGES = ['English', 'Hindi', 'Marathi'];
+const FILTERS = ['All', 'Quant', 'Reasoning'];
 
 export default function App() {
   const [profile, setProfile] = useState(null);
@@ -29,13 +30,16 @@ export default function App() {
   const [fromCache, setFromCache] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [sectionFilter, setSectionFilter] = useState('All');
 
-  // Navigation state: 'roadmap' | 'revision' | 'lesson' | 'mock' | 'result'
   const [activeTab, setActiveTab] = useState('roadmap');
   const [screen, setScreen] = useState('home');
   const [selectedTopic, setSelectedTopic] = useState(null);
   const [mockCount, setMockCount] = useState(10);
   const [gateResult, setGateResult] = useState(null);
+
+  const language = profile?.language || 'English';
+  const t = getStrings(language);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -47,7 +51,7 @@ export default function App() {
       setTopics(res.topics);
       setFromCache(res.fromCache);
     } catch (e) {
-      setError(`Cannot reach ${API_BASE_URL}. Keep FastAPI + tunnel running and tap Retry.`);
+      setError(`Cannot reach ${API_BASE_URL}. Tap Retry to reconnect.`);
     } finally {
       setLoading(false);
     }
@@ -68,10 +72,7 @@ export default function App() {
   const openTopic = (topic) => {
     const isUnlocked = profile?.unlockedTopicIds?.includes(topic.id);
     if (!isUnlocked) {
-      Alert.alert(
-        'Mastery-Gate Locked',
-        'Pass the previous topic gate (Score ≥ 8/10 within Prelims target speed) to unlock this topic.'
-      );
+      Alert.alert(t.lockedTitle, t.lockedBody);
       return;
     }
     setSelectedTopic(topic);
@@ -95,123 +96,174 @@ export default function App() {
   };
 
   const openTopicById = (topicId) => {
-    const t = topics.find((item) => item.id === topicId);
-    if (t) {
-      setSelectedTopic(t);
+    const found = topics.find((item) => item.id === topicId);
+    if (found) {
+      setSelectedTopic(found);
       setScreen('lesson');
     } else {
       setScreen('home');
     }
   };
 
+  const filteredTopics = useMemo(() => {
+    if (sectionFilter === 'All') return topics;
+    return topics.filter((item) => item.section.toLowerCase() === sectionFilter.toLowerCase());
+  }, [topics, sectionFilter]);
+
+  const unlockedCount = profile?.unlockedTopicIds?.length || 0;
+  const totalCount = topics.length || 10;
+  const readinessPct = Math.min(100, Math.round((unlockedCount / totalCount) * 100));
+
   const renderTopic = ({ item }) => {
     const isUnlocked = profile?.unlockedTopicIds?.includes(item.id);
+    const isQuant = item.section.toLowerCase() === 'quant';
     return (
       <TouchableOpacity
-        activeOpacity={0.8}
+        activeOpacity={0.85}
         onPress={() => openTopic(item)}
         style={[styles.card, !isUnlocked && styles.cardLocked]}
       >
         <View style={styles.cardHeader}>
-          <Text style={styles.sectionBadge}>{item.section.toUpperCase()}</Text>
+          <View style={[styles.sectionPill, isQuant ? styles.quantPill : styles.reasonPill]}>
+            <Text style={[styles.sectionBadge, isQuant ? styles.quantText : styles.reasonText]}>
+              {item.section.toUpperCase()}
+            </Text>
+          </View>
           <Text style={[styles.statusBadge, isUnlocked ? styles.unlockedText : styles.lockedText]}>
-            {isUnlocked ? 'UNLOCKED • TAP TO START' : 'LOCKED GATE'}
+            {isUnlocked ? `● ${t.unlockedBadge}` : `🔒 ${t.lockedBadge}`}
           </Text>
         </View>
+
         <Text style={styles.topicTitle}>
           {item.order_index}. {item.name}
         </Text>
         <Text style={styles.topicDesc}>{item.description}</Text>
-        <Text style={styles.speedMeta}>Prelims Target Speed: {'<='} {item.target_sec_per_q}s / Q</Text>
+
+        <View style={styles.cardFooter}>
+          <Text style={styles.speedMeta}>
+            ⏱ {t.targetSpeed}: ≤ {item.target_sec_per_q}s {t.perQ}
+          </Text>
+          {isUnlocked && <Text style={styles.ctaText}>{t.startTopic}</Text>}
+        </View>
       </TouchableOpacity>
     );
   };
 
-  // Sub-screens (Lesson / Mock / Gate Result)
   if (screen === 'lesson' && selectedTopic && profile) {
     return (
-      <SafeAreaView style={styles.container}>
+      <View style={styles.container}>
         <StatusBar style="light" />
         <LessonScreen
           userId={profile.userId}
           topic={selectedTopic}
+          language={language}
           onBack={() => setScreen('home')}
           onStartMock={handleStartMock}
         />
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (screen === 'mock' && selectedTopic && profile) {
     return (
-      <SafeAreaView style={styles.container}>
+      <View style={styles.container}>
         <StatusBar style="light" />
         <MockTestScreen
           userId={profile.userId}
           topic={selectedTopic}
           count={mockCount}
+          language={language}
           onCancel={() => setScreen('home')}
           onComplete={handleMockComplete}
         />
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (screen === 'result' && gateResult && selectedTopic) {
     return (
-      <SafeAreaView style={styles.container}>
+      <View style={styles.container}>
         <StatusBar style="light" />
         <GateResultScreen
           result={gateResult}
           topic={selectedTopic}
+          language={language}
           onContinueNext={openTopicById}
-          onWatchFixClip={(t) => {
-            setSelectedTopic(t);
+          onWatchFixClip={(tp) => {
+            setSelectedTopic(tp);
             setScreen('lesson');
           }}
-          onSpeedDrill={(t) => handleStartMock(t, 10)}
+          onSpeedDrill={(tp) => handleStartMock(tp, 10)}
           onRollback={openTopicById}
           onBackHome={() => setScreen('home')}
         />
-      </SafeAreaView>
+      </View>
     );
   }
 
-  // Main Home (Roadmap + Daily Revision Tabs)
+  const filterLabel = (f) =>
+    f === 'All' ? t.filterAll : f === 'Quant' ? t.filterQuant : t.filterReasoning;
+
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <StatusBar style="light" />
+
       <View style={styles.header}>
         <View>
           <Text style={styles.brand}>AdaptScore</Text>
-          <Text style={styles.subtitle}>IBPS & SBI Prelims Mastery-Gate</Text>
+          <Text style={styles.subtitle}>{t.subtitle}</Text>
         </View>
         <TouchableOpacity style={styles.langBtn} onPress={cycleLanguage}>
-          <Text style={styles.langBtnText}>{profile?.language || 'English'}</Text>
+          <Text style={styles.langBtnText}>🌐 {language}</Text>
         </TouchableOpacity>
       </View>
 
-      <View style={styles.statusRow}>
-        <Text style={styles.statusInfo}>
-          {loading
-            ? 'Connecting to AdaptScore backend...'
-            : error
-            ? 'Offline — Backend not reachable'
-            : fromCache
-            ? 'Loaded from offline cache'
-            : `Live API Connected • ${topics.length} Topics`}
-        </Text>
-      </View>
+      {activeTab === 'roadmap' && !loading && !error && (
+        <View style={styles.dashboardCard}>
+          <View style={styles.dashTop}>
+            <View>
+              <Text style={styles.dashTitle}>{t.readinessTitle}</Text>
+              <Text style={styles.dashSub}>
+                {unlockedCount} / {totalCount} {t.topicsLabel} {t.unlockedLabel}
+              </Text>
+            </View>
+            <View style={styles.statusChip}>
+              <View style={[styles.liveDot, fromCache && styles.cacheDot]} />
+              <Text style={styles.liveText}>
+                {fromCache ? t.offlineCache : t.liveConnected}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.readinessTrack}>
+            <View style={[styles.readinessFill, { width: `${readinessPct}%` }]} />
+          </View>
+          <View style={styles.filterRow}>
+            {FILTERS.map((f) => (
+              <TouchableOpacity
+                key={f}
+                onPress={() => setSectionFilter(f)}
+                style={[styles.filterPill, sectionFilter === f && styles.filterPillActive]}
+              >
+                <Text style={[styles.filterText, sectionFilter === f && styles.filterTextActive]}>
+                  {filterLabel(f)}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      )}
 
       {activeTab === 'revision' && profile ? (
         <RevisionScreen
           userId={profile.userId}
           topics={topics}
-          onStartQuickCheck={(t, c) => handleStartMock(t, c)}
+          language={language}
+          onStartQuickCheck={(tp, c) => handleStartMock(tp, c)}
         />
       ) : loading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color="#38BDF8" />
+          <Text style={styles.connectingText}>{t.connecting}</Text>
         </View>
       ) : error ? (
         <View style={styles.center}>
@@ -222,7 +274,7 @@ export default function App() {
         </View>
       ) : (
         <FlatList
-          data={topics}
+          data={filteredTopics}
           keyExtractor={(item) => String(item.id)}
           renderItem={renderTopic}
           contentContainerStyle={styles.list}
@@ -236,7 +288,7 @@ export default function App() {
           onPress={() => setActiveTab('roadmap')}
         >
           <Text style={[styles.tabText, activeTab === 'roadmap' && styles.tabTextActive]}>
-            Roadmap
+            {t.tabRoadmap}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -244,74 +296,126 @@ export default function App() {
           onPress={() => setActiveTab('revision')}
         >
           <Text style={[styles.tabText, activeTab === 'revision' && styles.tabTextActive]}>
-            Daily Revision
+            {t.tabRevision}
           </Text>
         </TouchableOpacity>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0F172A',
-    paddingTop: Platform.OS === 'android' ? RNStatusBar.currentHeight || 24 : 0,
+    backgroundColor: '#0B1220',
+    paddingTop: Platform.OS === 'android' ? (RNStatusBar.currentHeight || 28) + 8 : 50,
   },
   header: {
     paddingHorizontal: 18,
-    paddingTop: 14,
-    paddingBottom: 10,
+    paddingBottom: 12,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  brand: { color: '#F8FAFC', fontSize: 24, fontWeight: '800' },
-  subtitle: { color: '#94A3B8', fontSize: 13, marginTop: 2 },
+  brand: { color: '#F8FAFC', fontSize: 25, fontWeight: '800', letterSpacing: -0.3 },
+  subtitle: { color: '#94A3B8', fontSize: 12.5, marginTop: 2 },
   langBtn: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#111C2E',
     borderColor: '#38BDF8',
     borderWidth: 1,
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
+    paddingVertical: 7,
+    borderRadius: 999,
   },
-  langBtnText: { color: '#38BDF8', fontSize: 12, fontWeight: '700' },
-  statusRow: { paddingHorizontal: 18, paddingBottom: 10 },
-  statusInfo: { color: '#10B981', fontSize: 12, fontWeight: '600' },
+  langBtnText: { color: '#38BDF8', fontSize: 12, fontWeight: '800' },
+  dashboardCard: {
+    marginHorizontal: 16,
+    marginBottom: 14,
+    backgroundColor: '#111C2E',
+    borderRadius: 16,
+    padding: 15,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+  },
+  dashTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 },
+  dashTitle: { color: '#F8FAFC', fontSize: 15, fontWeight: '800' },
+  dashSub: { color: '#94A3B8', fontSize: 12, marginTop: 2 },
+  statusChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#0B1220',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#1E293B',
+  },
+  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#10B981' },
+  cacheDot: { backgroundColor: '#F59E0B' },
+  liveText: { color: '#CBD5E1', fontSize: 11, fontWeight: '700' },
+  readinessTrack: {
+    height: 7,
+    backgroundColor: '#1E293B',
+    borderRadius: 999,
+    overflow: 'hidden',
+    marginBottom: 12,
+  },
+  readinessFill: { height: '100%', backgroundColor: '#10B981', borderRadius: 999 },
+  filterRow: { flexDirection: 'row', gap: 8 },
+  filterPill: {
+    flex: 1,
+    paddingVertical: 7,
+    borderRadius: 10,
+    backgroundColor: '#0B1220',
+    borderWidth: 1,
+    borderColor: '#1E293B',
+    alignItems: 'center',
+  },
+  filterPillActive: { backgroundColor: '#17253B', borderColor: '#38BDF8' },
+  filterText: { color: '#94A3B8', fontSize: 12, fontWeight: '700' },
+  filterTextActive: { color: '#38BDF8' },
   list: { paddingHorizontal: 16, paddingBottom: 24 },
   card: {
-    backgroundColor: '#1E293B',
-    borderRadius: 14,
+    backgroundColor: '#111C2E',
+    borderRadius: 16,
     padding: 15,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#243247',
   },
-  cardLocked: { opacity: 0.6 },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
-  sectionBadge: { color: '#38BDF8', fontSize: 11, fontWeight: '700' },
-  statusBadge: { fontSize: 11, fontWeight: '700' },
+  cardLocked: { opacity: 0.55 },
+  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  sectionPill: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999 },
+  quantPill: { backgroundColor: '#082F49' },
+  reasonPill: { backgroundColor: '#2E1065' },
+  sectionBadge: { fontSize: 10.5, fontWeight: '800', letterSpacing: 0.5 },
+  quantText: { color: '#38BDF8' },
+  reasonText: { color: '#C4B5FD' },
+  statusBadge: { fontSize: 11, fontWeight: '800' },
   unlockedText: { color: '#10B981' },
   lockedText: { color: '#F59E0B' },
-  topicTitle: { color: '#F8FAFC', fontSize: 16, fontWeight: '700', marginBottom: 4 },
-  topicDesc: { color: '#CBD5E1', fontSize: 13, lineHeight: 18, marginBottom: 8 },
-  speedMeta: { color: '#94A3B8', fontSize: 12, fontWeight: '600' },
+  topicTitle: { color: '#F8FAFC', fontSize: 16, fontWeight: '800', marginBottom: 4 },
+  topicDesc: { color: '#94A3B8', fontSize: 13, lineHeight: 18, marginBottom: 10 },
+  cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  speedMeta: { color: '#CBD5E1', fontSize: 12, fontWeight: '600' },
+  ctaText: { color: '#38BDF8', fontSize: 12.5, fontWeight: '800' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
+  connectingText: { color: '#94A3B8', marginTop: 12, fontSize: 13 },
   errorText: { color: '#FCA5A5', textAlign: 'center', fontSize: 14, marginBottom: 16 },
-  retryBtn: { backgroundColor: '#38BDF8', paddingHorizontal: 18, paddingVertical: 10, borderRadius: 10 },
-  retryText: { color: '#0F172A', fontWeight: '700' },
+  retryBtn: { backgroundColor: '#38BDF8', paddingHorizontal: 18, paddingVertical: 11, borderRadius: 10 },
+  retryText: { color: '#082F49', fontWeight: '800' },
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: '#0B1220',
+    backgroundColor: '#09101E',
     borderTopWidth: 1,
     borderTopColor: '#1E293B',
     paddingVertical: 10,
     paddingHorizontal: 16,
     gap: 10,
   },
-  tabBtn: { flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: 'center' },
-  tabActive: { backgroundColor: '#1E293B' },
+  tabBtn: { flex: 1, paddingVertical: 11, borderRadius: 12, alignItems: 'center' },
+  tabActive: { backgroundColor: '#17253B', borderWidth: 1, borderColor: '#243247' },
   tabText: { color: '#94A3B8', fontSize: 13, fontWeight: '700' },
   tabTextActive: { color: '#38BDF8' },
 });

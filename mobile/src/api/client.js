@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL } from '../config';
 
 const CACHE_TOPICS_KEY = 'adaptscore_cache_topics_v1';
-const REQUEST_TIMEOUT_MS = 12000;
+const REQUEST_TIMEOUT_MS = 60000;
 const MAX_RETRIES = 2;
 
 function sleep(ms) {

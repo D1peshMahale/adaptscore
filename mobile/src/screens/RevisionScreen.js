@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -6,29 +6,35 @@ import {
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
-  RefreshControl,
 } from 'react-native';
 import { getDueRevisions } from '../api/client';
+import { getStrings } from '../i18n/translations';
 
-export default function RevisionScreen({ userId, topics, onStartQuickCheck }) {
+export default function RevisionScreen({ userId, topics, language = 'English', onStartQuickCheck }) {
+  const t = getStrings(language);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
-
-  const loadDue = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await getDueRevisions(userId);
-      setItems(data || []);
-    } catch {
-      setItems([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [userId]);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    loadDue();
-  }, [loadDue]);
+    let mounted = true;
+    async function load() {
+      setLoading(true);
+      setError(null);
+      try {
+        const data = await getDueRevisions(userId);
+        if (mounted) setItems(data);
+      } catch (e) {
+        if (mounted) setError(e.message || 'Could not load revision queue');
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    }
+    load();
+    return () => {
+      mounted = false;
+    };
+  }, [userId]);
 
   if (loading) {
     return (
@@ -38,66 +44,88 @@ export default function RevisionScreen({ userId, topics, onStartQuickCheck }) {
     );
   }
 
+  if (error) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.errorText}>{error}</Text>
+      </View>
+    );
+  }
+
   return (
-    <FlatList
-      data={items}
-      keyExtractor={(item) => String(item.topic_id)}
-      contentContainerStyle={styles.list}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={loadDue} tintColor="#38BDF8" />}
-      ListEmptyComponent={
+    <View style={styles.container}>
+      <Text style={styles.header}>{t.revisionHeader}</Text>
+      <Text style={styles.sub}>{t.revisionSub}</Text>
+
+      {items.length === 0 ? (
         <View style={styles.emptyCard}>
-          <Text style={styles.emptyTitle}>All Caught Up!</Text>
-          <Text style={styles.emptyText}>
-            No mastered topics are due for FSRS spaced repetition right now. Complete a topic gate on the Roadmap to schedule your first retention check.
-          </Text>
+          <Text style={styles.emptyIcon}>✓</Text>
+          <Text style={styles.emptyText}>{t.revisionEmpty}</Text>
         </View>
-      }
-      renderItem={({ item }) => {
-        const fullTopic = topics.find((t) => t.id === item.topic_id);
-        return (
-          <View style={styles.card}>
-            <Text style={styles.topicTitle}>{item.topic_name}</Text>
-            <Text style={styles.meta}>
-              Mastery: {Math.round(item.mastery_score * 100)}% • Due now
-            </Text>
-            {fullTopic && (
-              <TouchableOpacity
-                style={styles.checkBtn}
-                onPress={() => onStartQuickCheck(fullTopic, 5)}
-              >
-                <Text style={styles.checkBtnText}>Start 3-Min Quick Check (5 Qs) →</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        );
-      }}
-    />
+      ) : (
+        <FlatList
+          data={items}
+          keyExtractor={(item) => String(item.topic_id)}
+          renderItem={({ item }) => {
+            const topicObj = topics.find((x) => x.id === item.topic_id) || {
+              id: item.topic_id,
+              name: item.topic_name,
+              target_sec_per_q: 45,
+            };
+            return (
+              <View style={styles.card}>
+                <View style={styles.cardLeft}>
+                  <Text style={styles.topicName}>{item.topic_name}</Text>
+                  <Text style={styles.meta}>
+                    {t.masteryLabel}: {Math.round(item.mastery_score * 100)}%
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.checkBtn}
+                  onPress={() => onStartQuickCheck(topicObj, 5)}
+                >
+                  <Text style={styles.checkBtnText}>{t.quickCheck}</Text>
+                </TouchableOpacity>
+              </View>
+            );
+          }}
+        />
+      )}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  list: { padding: 16, flexGrow: 1 },
+  container: { flex: 1, paddingHorizontal: 16, paddingTop: 6 },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
+  header: { color: '#F8FAFC', fontSize: 19, fontWeight: '800', marginBottom: 4 },
+  sub: { color: '#94A3B8', fontSize: 13, lineHeight: 19, marginBottom: 16 },
   emptyCard: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#111C2E',
     borderRadius: 16,
-    padding: 22,
+    padding: 24,
     borderWidth: 1,
-    borderColor: '#334155',
-    marginTop: 24,
+    borderColor: '#1E293B',
+    alignItems: 'center',
   },
-  emptyTitle: { color: '#10B981', fontSize: 18, fontWeight: '800', marginBottom: 8 },
-  emptyText: { color: '#CBD5E1', fontSize: 14, lineHeight: 20 },
+  emptyIcon: { color: '#10B981', fontSize: 28, fontWeight: '800', marginBottom: 8 },
+  emptyText: { color: '#CBD5E1', fontSize: 14, textAlign: 'center', lineHeight: 20 },
   card: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#111C2E',
     borderRadius: 14,
-    padding: 16,
-    marginBottom: 12,
+    padding: 15,
+    marginBottom: 10,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#1E293B',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
   },
-  topicTitle: { color: '#F8FAFC', fontSize: 16, fontWeight: '800', marginBottom: 4 },
-  meta: { color: '#94A3B8', fontSize: 12, marginBottom: 12 },
-  checkBtn: { backgroundColor: '#38BDF8', paddingVertical: 11, borderRadius: 10, alignItems: 'center' },
-  checkBtnText: { color: '#0F172A', fontWeight: '800', fontSize: 13 },
+  cardLeft: { flex: 1 },
+  topicName: { color: '#F8FAFC', fontSize: 15, fontWeight: '700', marginBottom: 4 },
+  meta: { color: '#38BDF8', fontSize: 12, fontWeight: '600' },
+  checkBtn: { backgroundColor: '#10B981', paddingHorizontal: 12, paddingVertical: 9, borderRadius: 10 },
+  checkBtnText: { color: '#052E16', fontSize: 12, fontWeight: '800' },
+  errorText: { color: '#FCA5A5', textAlign: 'center', fontSize: 14 },
 });

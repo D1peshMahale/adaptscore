@@ -91,6 +91,32 @@ SAMPLE_CLIPS = {
 }
 
 
+VIDEO_URL_BY_TAG = {
+    "bodmas_basics": "/videos/bodmas_basics.mp4",
+    "squares_identities": "/videos/squares_identities.mp4",
+}
+
+
+def sync_video_urls():
+    """Ensure rendered Manim MP4 URLs are linked on existing seeded clips."""
+    db = SessionLocal()
+    try:
+        updated = False
+        for tag, rel_url in VIDEO_URL_BY_TAG.items():
+            rows = (
+                db.query(ContentAsset)
+                .filter(ContentAsset.subconcept_tag == tag, ContentAsset.video_url.is_(None))
+                .all()
+            )
+            for row in rows:
+                row.video_url = rel_url
+                updated = True
+        if updated:
+            db.commit()
+    finally:
+        db.close()
+
+
 def run_seed():
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
@@ -122,7 +148,7 @@ def run_seed():
                         clip_order=clip_order,
                         title=title,
                         duration_sec=dur,
-                        video_url=None,
+                        video_url=VIDEO_URL_BY_TAG.get(tag),
                         explanation_text=text,
                         qa_status="approved",
                     ))
