@@ -1,0 +1,29 @@
+# Python virtual environments & caches
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Local SQLite database files
+*.db
+*.db-shm
+*.db-wal
+
+# Node / Expo
+node_modules/
+.expo/
+dist/
+web-build/
+
+# Video pipeline heavy outputs
+video_pipeline/output/
+video_pipeline/media/
+
+# Secrets & local env
+.env
+.env.local
+
+# OS files
+.DS_Store
+Thumbs.db

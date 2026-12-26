@@ -1,0 +1,6 @@
+manim>=0.18.1
+numpy>=1.26.0
+soundfile>=0.12.1
+# Optional commercial-safe Kokoro-82M TTS:
+# - On Python 3.13+: pip install kokoro-onnx
+# - On Python 3.10–3.12: pip install kokoro>=0.9.2
